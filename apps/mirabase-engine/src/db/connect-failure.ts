@@ -37,7 +37,7 @@ export function databaseAddress(url: string): string {
 function reasonOf(error: unknown, timeoutMs: number | undefined): string | undefined {
   if (!(error instanceof Error)) return undefined
   const code = (error as { readonly code?: unknown }).code
-  if (typeof code === "string" && code in UNREACHED_CODES) return `${UNREACHED_CODES[code]} (${code})`
+  if (typeof code === "string" && Object.hasOwn(UNREACHED_CODES, code)) return `${UNREACHED_CODES[code]} (${code})`
   const cause = (error as { readonly cause?: unknown }).cause
   if (CONNECT_TIMEOUT.test(error.message) || (cause instanceof Error && CONNECT_TIMEOUT.test(cause.message))) {
     return timeoutMs === undefined ? `no answer (${error.message})` : `no answer within ${timeoutMs} ms (${error.message})`

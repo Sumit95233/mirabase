@@ -42,6 +42,13 @@ test("errors of a database that answered are returned as they are", () => {
   expect(describeConnectFailure("a string", "postgres://u:p@postgres/db")).toBe("a string")
 })
 
+test("inherited Object.prototype property names are not treated as network error codes", () => {
+  for (const code of ["constructor", "toString", "valueOf"]) {
+    const error = Object.assign(new Error("boom"), { code })
+    expect(describeConnectFailure(error, "postgres://u:p@postgres/db")).toBe(error)
+  }
+})
+
 test("a direct connection to a closed port says where it tried", async () => {
   const server = createServer()
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
