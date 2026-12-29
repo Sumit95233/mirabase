@@ -23,7 +23,14 @@ const THEMATIC_BREAK = /^(?:[-*_=][ \t]*){3,}$/u
 const MAX_TITLE_CHARS = 80
 
 function clipTitle(line: string): string {
-  return line.length > MAX_TITLE_CHARS ? `${line.slice(0, MAX_TITLE_CHARS)}…` : line
+  if (line.length <= MAX_TITLE_CHARS) return line
+  // Never split a surrogate pair (a lone high surrogate breaks PostgreSQL jsonb).
+  const prev = line.charCodeAt(MAX_TITLE_CHARS - 1)
+  const next = line.charCodeAt(MAX_TITLE_CHARS)
+  const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
+    ? MAX_TITLE_CHARS - 1
+    : MAX_TITLE_CHARS
+  return `${line.slice(0, cut)}…`
 }
 
 function unquote(value: string): string {

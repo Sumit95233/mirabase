@@ -30,4 +30,12 @@ describe("firstLineTitle", () => {
   test("CR-only line endings still yield the first line", () => {
     expect(firstLineTitle("Shopping list\rmilk\reggs")).toBe("Shopping list")
   })
+
+  test("clipping a long title never splits a surrogate pair", () => {
+    const title = firstLineTitle(`${"a".repeat(79)}📆 Plan`)
+    expect(title).toBe(`${"a".repeat(79)}…`)
+    expect(title?.isWellFormed()).toBe(true)
+    expect(firstLineTitle(`${"a".repeat(80)}📆 Plan`)).toBe(`${"a".repeat(80)}…`)
+    expect(firstLineTitle(`${"a".repeat(78)}📆`)).toBe(`${"a".repeat(78)}📆`)
+  })
 })
