@@ -103,8 +103,17 @@ def _connection_handle(response: Any) -> socket.socket | None:
     try:
         if getattr(response, "isclosed", lambda: True)():
             return None
+        if os.name == "nt":
+            # On Windows, os.dup() cannot duplicate a Winsock SOCKET handle (raises EBADF); duplicate via Winsock.
+            raw = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
+            if isinstance(raw, socket.socket):
+                try:
+                    return raw.dup()
+                except NotImplementedError:
+                    return socket.fromshare(raw.share(os.getpid()))
+            return None
         return socket.socket(fileno=os.dup(response.fileno()))
-    except (AttributeError, OSError, ValueError):
+    except (AttributeError, NotImplementedError, OSError, ValueError):
         return None
 
 

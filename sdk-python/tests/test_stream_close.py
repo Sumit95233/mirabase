@@ -157,5 +157,28 @@ class CutErrorBody(unittest.TestCase):
             server.server_close()
 
 
+class WindowsConnectionHandle(unittest.TestCase):
+    def test_duplicates_winsock_handle_and_falls_back_to_share_for_ssl(self) -> None:
+        import os
+        import socket
+        from mirabase._http import _connection_handle
+
+        raw = mock.Mock(spec=socket.socket)
+        dup_sock = mock.Mock(spec=socket.socket)
+        raw.dup.return_value = dup_sock
+        response = mock.Mock(isclosed=lambda: False, fp=mock.Mock(raw=mock.Mock(_sock=raw)))
+        with mock.patch.object(os, "name", "nt"):
+            self.assertIs(_connection_handle(response), dup_sock)
+        raw.dup.assert_called_once_with()
+
+        raw.dup.side_effect = NotImplementedError("Can't dup() SSLSocket instances")
+        raw.share.return_value = b"shared-info"
+        shared_sock = mock.Mock(spec=socket.socket)
+        with mock.patch.object(os, "name", "nt"), mock.patch.object(socket, "fromshare", return_value=shared_sock, create=True) as fromshare:
+            self.assertIs(_connection_handle(response), shared_sock)
+        raw.share.assert_called_once_with(os.getpid())
+        fromshare.assert_called_once_with(b"shared-info")
+
+
 if __name__ == "__main__":
     unittest.main()
