@@ -10,6 +10,7 @@ from fake_server import FakeServer
 from mirabase import Mirabase, RequestOptions
 from mirabase._generated.operations import OPERATIONS
 from mirabase._http import Paginator, error_from_body
+from mirabase._meta import response_meta
 
 
 class HttpEdgeCasesTest(unittest.TestCase):
@@ -199,3 +200,29 @@ class HttpEdgeCasesTest(unittest.TestCase):
         p8, calls8 = make()
         self.assertEqual(p8.take(10**400), ["a", "b", "c", "d"])
         self.assertEqual(calls8[0], 2)
+
+
+    def test_malformed_numeric_response_headers_do_not_raise(self) -> None:
+        self.server.route(
+            "GET",
+            "/v2/whoami",
+            {
+                "status": 200,
+                "headers": {
+                    "RateLimit-Limit": "--5",
+                    "RateLimit-Remaining": "---1",
+                    "RateLimit-Reset": "-",
+                    "Mirabase-Tokens-Charged": "12",
+                },
+                "json": {"tenant_id": "ten_1"},
+            },
+        )
+        client = self.client()
+        self.addCleanup(client.close)
+
+        result = client.whoami()
+        meta = response_meta(result)
+        assert meta is not None
+        self.assertIsNone(meta.rate_limit)
+        assert meta.tokens is not None
+        self.assertEqual(meta.tokens.charged, 12)

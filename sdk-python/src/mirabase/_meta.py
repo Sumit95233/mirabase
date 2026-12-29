@@ -65,7 +65,8 @@ def _header_int(headers: Any, name: str) -> int | None:
     if value is None:
         return None
     text = str(value).strip()
-    if not text.lstrip("-").isdigit() or not text.isascii():
+    digits = text[1:] if text.startswith("-") else text
+    if not digits or not digits.isascii() or not digits.isdigit():
         return None
     return int(text)
 
