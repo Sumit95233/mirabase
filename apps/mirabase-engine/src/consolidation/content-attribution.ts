@@ -66,9 +66,18 @@ export const UNSTATED_CONFIDENCE = 0
  * Values outside the range count as missing and are not clamped: a model that answers 85 on a percent scale would
  * otherwise be raised to full confidence.
  */
+const CONFIDENCE_NUMBER = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/u
+
 export function classifierConfidence(raw: number | string | null | undefined): number | undefined {
-  const value = typeof raw === "string" ? Number.parseFloat(raw) : raw
-  if (value === null || value === undefined) return undefined
+  if (raw === null || raw === undefined) return undefined
+  let value: number
+  if (typeof raw === "string") {
+    const trimmed = raw.trim()
+    if (!CONFIDENCE_NUMBER.test(trimmed)) return undefined
+    value = Number(trimmed)
+  } else {
+    value = raw
+  }
   if (!Number.isFinite(value) || value < 0 || value > 1) return undefined
   return value
 }
