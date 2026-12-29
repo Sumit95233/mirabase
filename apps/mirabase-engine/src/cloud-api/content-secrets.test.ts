@@ -5,6 +5,11 @@ import { redactContentSecrets } from "./content-secrets.js"
 describe("redacted", () => {
   test.each([
     ["Bearer 令牌", "curl -H 'Authorization: Bearer abcDEF123456ghiJKL7890' https://x", "curl -H 'Authorization: Bearer [redacted]' https://x"],
+    ["lowercase bearer 令牌", "Authorization: bearer abcDEF123456ghiJKL7890", "Authorization: bearer [redacted]"],
+    ["lowercase basic 令牌", "Authorization: basic abcDEF123456ghiJKL7890", "Authorization: basic [redacted]"],
+    ["Stripe sk_live Key", "use sk_live_abcdefghijklmnop1234 here", "use [redacted-key] here"],
+    ["Stripe pk_test Key", "use pk_test_abcdefghijklmnop1234 here", "use [redacted-key] here"],
+    ["Stripe rk_live Key", "use rk_live_abcdefghijklmnop1234 here", "use [redacted-key] here"],
     ["OpenAI 风格的 Key", "key 是 sk-proj-abcdefghijklmnop1234 别外传", "key 是 [redacted-key] 别外传"],
     ["GitHub 令牌", "用 ghp_abcdefghijklmnopqrstuvwxyz0123 推送", "用 [redacted-key] 推送"],
     ["AWS 访问键", "AKIAABCDEFGHIJKLMNOP 是测试号的", "[redacted-key] 是测试号的"],
@@ -42,6 +47,7 @@ describe("left unchanged", () => {
     "条目 ent_c69d7f9b2ddd35d1 在 col_080e0f481a02d910 里",
     "蓝鲸项目周五上线，负责人是 Tina",
     "sk 是 shared key 的缩写",
+    "pk_user_account_identifier_long",
   ])("%s", (text) => {
     expect(redactContentSecrets(text)).toEqual({ text, redacted: 0 })
   })

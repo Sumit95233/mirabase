@@ -21,8 +21,9 @@ const PRIVATE_KEY_RULE: ContentSecretRule =
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/gu, "[redacted-private-key]", PRIVATE_KEY_END]
 /** Applied after private keys and JWTs (`withoutJwts`). */
 const CONTENT_SECRET_RULES: readonly ContentSecretRule[] = [
-  [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/gu, "$1 [redacted]"],
+  [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/giu, "$1 [redacted]"],
   [/\b(?:sk|pk|rk)-(?:(?:live|test|proj|ant)-)?[A-Za-z0-9_-]{16,}/gu, "[redacted-key]"],
+  [/\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/gu, "[redacted-key]"],
   [/\b(?:ghp|gho|ghu|ghs|ghr|github_pat|glpat)[_-][A-Za-z0-9_-]{20,}/gu, "[redacted-key]"],
   [/\bxox[abprs]-[A-Za-z0-9-]{10,}/gu, "[redacted-key]"],
   [/\bAKIA[0-9A-Z]{16}\b/gu, "[redacted-key]"],
