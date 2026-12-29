@@ -223,12 +223,17 @@ export type TierWriteIntent = z.infer<typeof TierWriteIntentSchema>
 
 export function sanitizeProcessorError(error: unknown): SanitizedProcessorError {
   const message = error instanceof Error ? error.message : "processor failed"
-  const sanitizedMessage = message
+  const redacted = message
     .replace(/authorization\s*[:=]\s*bearer\s+\S+/gi, "authorization: [redacted]")
     .replace(/bearer\s+\S+/gi, "bearer [redacted]")
     .replace(/(?:api[_-]?key|password|passwd|secret|token)\s*[:=]\s*\S+/gi, "secret: [redacted]")
-    .slice(0, 512)
-    .trim()
+  let cut = 512
+  if (redacted.length > 512) {
+    const prev = redacted.charCodeAt(511)
+    const next = redacted.charCodeAt(512)
+    if (prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) cut = 511
+  }
+  const sanitizedMessage = redacted.slice(0, cut).trim()
   // Rate limits get their own code so that job_runs.error_code tells them apart from other processor failures. The
   // names follow the classification in catalog-runtime.ts (provider / provider_rate_limited).
   const rateLimited = error instanceof ProviderRateLimitError

@@ -148,4 +148,10 @@ describe("processing contracts", () => {
     expect(ordinary.code).toBe("processor_error")
     expect(ordinary.retryable).toBe(false)
   })
+
+  test("never splits a surrogate pair when truncating a long error message", () => {
+    const sanitized = sanitizeProcessorError(new Error(`${"x".repeat(511)}📆ok`))
+    expect(sanitized.message).toBe("x".repeat(511))
+    expect(sanitized.message.isWellFormed()).toBe(true)
+  })
 })
