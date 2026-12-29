@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto"
-
 import type { Hono } from "hono"
 
 import { recordAccessEvent } from "../../access/access-events.js"
@@ -13,6 +11,7 @@ import { maskedMemoryJson } from "../evidence-masking.js"
 import { authenticateCloudRequest, type CloudHonoEnv } from "../http.js"
 import { ENTITIES_DEFAULT_LIMIT, ENTITIES_MAX_LIMIT, listKnowledgeEntities, readKnowledgeEntity } from "../knowledge-entities.js"
 import { sessionReadLease } from "./developer-knowledge-routes.js"
+import { entityCursorDigest, pageEntities, pageEntityFacts, parseEntityCursor } from "./knowledge-entity-cursor.js"
 import { refuseAsOf } from "../as-of/index.js"
 import { assertOnlyQuery, queryError, singleQuery, type RawQuery } from "./developer-page.js"
 import { requireVisibleSpace } from "./developer-space-routes.js"
@@ -33,24 +32,6 @@ function limitOf(raw: RawQuery): number {
   return parsed
 }
 
-/** Offset cursor bound to what it pages (`ke1.<offset>.<digest>`), so a cursor of another list is refused. */
-function digestOf(parts: readonly string[]): string {
-  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 12)
-}
-
-function offsetOf(raw: RawQuery, digest: string): number {
-  const cursor = singleQuery(raw, "cursor")
-  if (cursor === undefined) return 0
-  const match = /^ke1\.(\d{1,5})\.([0-9a-f]{12})$/u.exec(cursor)
-  if (match === null || match[2] !== digest) throw queryError("cursor does not belong to this list", "cursor")
-  return Number(match[1])
-}
-
-function page<T>(items: readonly T[], offset: number, limit: number, digest: string): { readonly data: readonly T[]; readonly next_cursor?: string } {
-  const end = offset + limit
-  return { data: items.slice(offset, end), ...(end < items.length ? { next_cursor: `ke1.${String(end)}.${digest}` } : {}) }
-}
-
 export function registerDeveloperKnowledgeEntityRoutes(app: Hono<CloudHonoEnv>, engine: Engine, authServices: AuthServices): void {
   // Names, fact text and quotes leave the process with credentials masked, as the other knowledge reads do.
   const masked = <T>(body: T): T => maskedMemoryJson(body, answerMasksSecrets(engine.env))
@@ -66,8 +47,8 @@ export function registerDeveloperKnowledgeEntityRoutes(app: Hono<CloudHonoEnv>, 
     const spaceId = developerSpaceId(context)
     assertDelegatedSpaces(auth, [spaceId])
     await requireVisibleSpace(engine, auth, spaceId)
-    const digest = digestOf(["entities", spaceId])
-    const offset = offsetOf(raw, digest)
+    const digest = entityCursorDigest(["entities", spaceId])
+    const cursor = parseEntityCursor(singleQuery(raw, "cursor"), digest, "e")
     const lease = await sessionReadLease(context, engine, auth)
     let listed: Awaited<ReturnType<typeof listKnowledgeEntities>>
     try {
@@ -76,7 +57,7 @@ export function registerDeveloperKnowledgeEntityRoutes(app: Hono<CloudHonoEnv>, 
       lease?.release()
     }
     await recordAccessEvent(engine.db, auth, { action: "knowledge.entities.read", resourceKind: "space", resourceId: spaceId, spaceId })
-    return context.json(masked({ space_id: spaceId, ...page(listed.entities, offset, limit, digest), ...(listed.capped ? { capped: true } : {}) }))
+    return context.json(masked({ space_id: spaceId, ...pageEntities(listed.entities, cursor, limit, digest), ...(listed.capped ? { capped: true } : {}) }))
   })
 
   app.get("/v2/knowledge/entities/:entity_id", async (context) => {
@@ -93,13 +74,13 @@ export function registerDeveloperKnowledgeEntityRoutes(app: Hono<CloudHonoEnv>, 
       assertDelegatedSpaces(auth, [requested])
       await requireVisibleSpace(engine, auth, requested)
     }
-    const digest = digestOf(["entity", entityId, requested ?? ""])
-    const offset = offsetOf(raw, digest)
+    const digest = entityCursorDigest(["entity", entityId, requested ?? ""])
+    const cursor = parseEntityCursor(singleQuery(raw, "cursor"), digest, "f")
     const { entity, facts } = await readKnowledgeEntity(engine, auth, entityId, requested)
     await recordAccessEvent(engine.db, auth, {
       action: "knowledge.entity.read", resourceKind: "entity", resourceId: entityId, ...(requested === undefined ? {} : { spaceId: requested }),
     })
-    const { data, next_cursor: next } = page(facts, offset, limit, digest)
+    const { data, next_cursor: next } = pageEntityFacts(facts, cursor, limit, digest)
     return context.json(masked({ ...entity, facts: data, ...(next === undefined ? {} : { next_cursor: next }) }))
   })
 }
