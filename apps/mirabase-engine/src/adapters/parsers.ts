@@ -802,11 +802,15 @@ function officeHeadingText(line: string): string | undefined {
 /**
  * Returns the first heading the author wrote in the text, used as the title when the document properties have none.
  */
-function firstOfficeHeading(markdown: string): string | undefined {
+export function firstOfficeHeading(markdown: string): string | undefined {
   for (const line of markdown.split(/\r\n|[\n\r\u2028\u2029]/u)) {
     const heading = officeHeadingText(line)?.trim()
     if (heading !== undefined && heading !== "" && !SYNTHETIC_OFFICE_HEADING.test(heading)) {
-      return heading.length > 80 ? `${heading.slice(0, 80)}…` : heading
+      if (heading.length <= 80) return heading
+      const prev = heading.charCodeAt(79)
+      const next = heading.charCodeAt(80)
+      const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? 79 : 80
+      return `${heading.slice(0, cut)}…`
     }
   }
   return undefined
