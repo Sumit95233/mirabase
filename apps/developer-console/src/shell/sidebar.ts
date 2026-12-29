@@ -115,7 +115,7 @@ export function NavIcon({ name, size = 14 }: { readonly name: NavIconName; reado
 
 /** The icon of a page, by its address; a page the table does not know gets the settings cog. */
 export function iconOf(path: string): NavIconName {
-  return path in NAV_ICONS ? path as NavIconName : "settings"
+  return Object.hasOwn(NAV_ICONS, path) ? path as NavIconName : "settings"
 }
 
 /** The letter in a swatch: the first character of a name, upper case (`P` for Product docs, `产` for 产品文档). */
