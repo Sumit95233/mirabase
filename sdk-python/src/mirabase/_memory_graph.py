@@ -61,7 +61,7 @@ def memory_graph(
             body={"query": start["query"], "output": "memories", "space_ids": [space_id], "limit": start.get("limit", 5)},
             options=options,
         )
-        ids = list(dict.fromkeys(memory["id"] for memory in found.get("memories", [])))[:50]
+        ids = list(dict.fromkeys(memory["id"] for memory in found.get("memories") or []))[:50]
         if not ids:
             return {"nodes": [], "edges": [], "truncated": False}
         begin = {"memory_ids": ids}

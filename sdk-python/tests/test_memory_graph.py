@@ -60,6 +60,11 @@ class MemoryGraph(unittest.TestCase):
         self.assertEqual(self.client().memory.graph(start={"query": "nothing"}), EMPTY)
         self.assertEqual(self.server.to("POST", GRAPH), [])
 
+    def test_a_search_with_null_memories_asks_for_no_walk(self) -> None:
+        self.server.route("POST", "/v2/retrieval/search", {"json": {"data": [], "memories": None}})
+        self.assertEqual(self.client().memory.graph(start={"query": "nothing"}), EMPTY)
+        self.assertEqual(self.server.to("POST", GRAPH), [])
+
     def test_profile_names_the_space_and_sends_its_options(self) -> None:
         profile = {"space_id": "spc_1", "scope": "project", "etag": '"pf1.x"', "tokens": 3, "sections": [], "truncated": False}
         self.server.route("GET", "/v2/spaces/spc_1/profile", {"json": profile})
