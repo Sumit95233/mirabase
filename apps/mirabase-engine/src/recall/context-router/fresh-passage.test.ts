@@ -124,6 +124,42 @@ describe("passageAround", () => {
     expect(around(text, 200, "德润医疗有限公司 采购合同.md")).toContain(VALUE)
   })
 
+  test("question words and pronouns do not beat the task's content terms", () => {
+    const progress = [
+      "# Progress",
+      "",
+      "## In progress",
+      "",
+      "- **Waiting list**: offers are made when a booking is cancelled.",
+      "",
+      "## Blocked",
+      "",
+      "- **Cone 10 firings**: blocked until Old Dairy sends the price of a cone 10 firing.",
+      "  Asked on 2026-06-08 and again on 2026-06-15.",
+      "",
+      "## Next",
+      "",
+      "1. Finish the waiting list and try it at Salt Lane for two weeks.",
+      "2. Remove the old `weight_grams` column.",
+      "",
+      "## Not decided",
+      "",
+      "- Do studios want to see who is on the waiting list? Nobody has asked them.",
+      "",
+      "## Done",
+      "",
+      "- 2026-05-04: Salt Lane went live with two kilns and 38 members.",
+    ].join("\n")
+    const passage = passageAround(progress, {
+      task: "What is blocked, and who are we waiting for?",
+      title: "progress.md",
+      maxTokens: 80,
+      fits: () => true,
+    })
+    expect(passage).toContain("blocked until Old Dairy sends the price of a cone 10 firing.")
+    expect(passage).not.toContain("who is on the waiting list")
+  })
+
   test("nothing when the best piece does not fit", () => {
     expect(around(LONG, 3)).toBeUndefined()
     expect(passageAround(LONG, { task: TASK, title: "a.md", maxTokens: 500, fits: () => false })).toBeUndefined()
