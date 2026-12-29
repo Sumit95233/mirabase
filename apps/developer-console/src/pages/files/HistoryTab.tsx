@@ -73,7 +73,7 @@ export function HistoryTab({ api, entry, history, versions, marked, failed, retr
     }
   }
   const file = entry.file
-  const relations = (dossier?.relations ?? []).filter((relation) => relation.rule in RELATION)
+  const relations = (dossier?.relations ?? []).filter((relation) => Object.hasOwn(RELATION, relation.rule))
   const role = entry.access?.role
   return (
     <div className="x-f-history">

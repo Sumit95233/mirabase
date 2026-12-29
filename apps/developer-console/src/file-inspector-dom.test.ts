@@ -357,3 +357,20 @@ test("stepping through the files reads one dossier per file opened, and no trace
   assert.deepEqual([...new Set(dossiers)].length, 7, "each file's dossier is read once")
   assert.equal(requests.filter((request) => /\/v2\/(traces|audit|requests|usage)/u.test(request)).length, 0)
 })
+
+test("History ignores dossier relations whose rule matches an Object.prototype key", async () => {
+  kit.reset("/files?open=file:ent_a&tab=history")
+  const base = dossierOf(A)
+  const dossier = {
+    ...base,
+    relations: [
+      { rule: "constructor", entry_id: "ent_bad", title: "Bad", path: "/specs/bad.md" },
+      { rule: "same_bytes", entry_id: "ent_ok", title: "Copy", path: "/specs/copy.md" },
+    ],
+  }
+  const { api } = engine({ dossiers: { ent_a: dossier as never } })
+  await kit.mount("en", Files, { api, ...PAGE_PROPS })
+  await until("the versions", () => inspector().querySelectorAll(".x-f-version").length === 3)
+  await until("the copy relation", () => /copy\.md/u.test(text(inspector())))
+  assert.doesNotMatch(text(inspector()), /bad\.md/u)
+})
