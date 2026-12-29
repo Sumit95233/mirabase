@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto"
-
 import { answerMasksSecrets } from "../../memory/capability-switches.js"
 import { maskedMemoryJson, maskedMemoryMarkdown } from "../evidence-masking.js"
 import type { Context, Hono } from "hono"
@@ -27,6 +25,7 @@ import { requireVisibleSpace } from "./developer-space-routes.js"
 import { waitForDeveloperRetrievalLease, type CloudRetrievalLease } from "./retrieval-concurrency.js"
 import { knowledgeSemanticItems } from "./knowledge-search.js"
 import { fitItems, tokensOf } from "./knowledge-budget.js"
+import { consumedInPage, knowledgeQueryDigest, nextKnowledgeCursor, parseKnowledgeCursor, startIndexForCursor } from "./knowledge-cursor.js"
 
 /**
  * The four reads of the knowledge layer (`MIRABASE_KNOWLEDGE_MAP`, spec feature `knowledge-map`): the map, items
@@ -106,22 +105,6 @@ function itemsQueryOf(raw: RawQuery): ItemsQuery {
     ...(figures === "true" ? { figures: true } : {}), ...(kind === undefined ? {} : { kind }), ...(topic === undefined ? {} : { topic }),
     sort: choice(raw, "sort", ["sources", "recent"] as const, "sources"),
   }
-}
-
-/** Cursor: an offset bound to the query, so a cursor of another query is refused rather than misread. */
-function queryDigest(spaceId: string, query: ItemsQuery): string {
-  return createHash("sha256").update(JSON.stringify([spaceId, query])).digest("hex").slice(0, 12)
-}
-
-function offsetOf(cursor: string | undefined, digest: string): number {
-  if (cursor === undefined) return 0
-  const match = /^kc1\.(\d{1,5})\.([0-9a-f]{12})$/u.exec(cursor)
-  if (match === null || match[2] !== digest) throw queryError("cursor does not belong to this query", "cursor")
-  return Number(match[1])
-}
-
-function nextCursor(offset: number, digest: string): string {
-  return `kc1.${String(offset)}.${digest}`
 }
 
 /**
@@ -234,19 +217,24 @@ export function registerDeveloperKnowledgeRoutes(app: Hono<CloudHonoEnv>, engine
         : query.type === "attention" ? ["attention"] as const : [query.type]
       return knowledgeSemanticItems(context, engine, auth, { spaceId, query: semantic, types, limit, budget })
     }
-    const digest = queryDigest(spaceId, query)
-    const offset = offsetOf(singleQuery(raw, "cursor"), digest)
+    const digest = knowledgeQueryDigest(spaceId, query)
+    const cursor = parseKnowledgeCursor(singleQuery(raw, "cursor"), digest, query)
     const listed = await listKnowledgeItems(engine, auth, spaceId, query)
+    const offset = startIndexForCursor(listed.items, cursor)
     const page = listed.items.slice(offset, offset + limit)
     const items: readonly KnowledgeItem[] = query.type === "fact"
       ? await withFactDetails(engine, auth, spaceId, page as readonly FactGroup[], { files: query.topic !== undefined })
       : page as readonly KnowledgeItem[]
     const fitted = fitItems(items, budget)
-    const consumed = offset + (fitted.cut ? fitted.kept.length : page.length)
+    const used = consumedInPage(page, fitted.kept, fitted.cut, query.type)
+    const consumed = offset + used
+    const lastConsumed = used > 0 ? page[used - 1] : undefined
     await recordAccessEvent(engine.db, auth, { action: "knowledge.items.read", resourceKind: "space", resourceId: spaceId, spaceId })
     return context.json(masked({
       data: fitted.kept,
-      ...(consumed < listed.items.length ? { next_cursor: nextCursor(consumed, digest) } : {}),
+      ...(consumed < listed.items.length && lastConsumed !== undefined
+        ? { next_cursor: nextKnowledgeCursor(lastConsumed, consumed, digest, query) }
+        : {}),
       truncated: fitted.cut, tokens: fitted.tokens,
       ...(listed.capped ? { capped: true } : {}),
     }))
