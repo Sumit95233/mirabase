@@ -86,11 +86,20 @@ export function createWebSearchProviderFromEnv(
         const parsed = TinyFishResponseSchema.safeParse(await response.json())
         if (!parsed.success) return []
         outcome = "ok"
-        return parsed.data.results.slice(0, 5).map((result) => ({
-          title: result.title,
-          url: result.url,
-          content: result.snippet.slice(0, 800),
-        }))
+        return parsed.data.results.slice(0, 5).map((result) => {
+          let content = result.snippet
+          if (content.length > 800) {
+            const prev = content.charCodeAt(799)
+            const next = content.charCodeAt(800)
+            const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? 799 : 800
+            content = content.slice(0, cut)
+          }
+          return {
+            title: result.title,
+            url: result.url,
+            content,
+          }
+        })
       } catch (error) {
         notSent = neverSent(error)
         return []
