@@ -42,3 +42,9 @@ test("snapshot rendering keeps the selected article and its version-bound anchor
   expect(resolveDomAnchor(snapshot, snapshot.anchor)).toContain("<p>更新</p>")
   expect(resolveDomAnchor(snapshot, { ...snapshot.anchor, snapshot_hash: "different" })).toBeUndefined()
 })
+
+test("snapshot title truncation never splits a surrogate pair", () => {
+  const article = extractReadableArticle(`<title>${"x".repeat(239)}📆ok</title><article><p>hi</p></article>`)
+  expect(article.title).toBe("x".repeat(239))
+  expect(article.title.isWellFormed()).toBe(true)
+})

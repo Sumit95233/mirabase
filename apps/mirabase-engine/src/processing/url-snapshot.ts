@@ -5,6 +5,7 @@ import {
   type SnapshotTransport,
 } from "../adapters/snapshot.js"
 import { isolatedReadableArticle } from "../adapters/extraction.js"
+import { clipTitle } from "../adapters/snapshot-article.js"
 import { decodeEntities, firstElementMarkup, removeUnsafeContent, textFromMarkup } from "../adapters/snapshot-article.js"
 import { hashBytes } from "../processing-contracts/hashing.js"
 import { throughLast } from "../security/closed-spans.js"
@@ -236,7 +237,7 @@ export async function extractUrlSnapshot(url: string, options: UrlSnapshotOption
     maxTotalAssetBytes: options.maxTotalAssetBytes ?? Math.min(DEFAULT_MAX_TOTAL_ASSET_BYTES, transport.limits.maxBytes),
   })
   const safeArticle = sanitizeMarkup(localized.markup, localized.refs)
-  const title = (page.title ?? readable.title).trim().slice(0, 240)
+  const title = clipTitle((page.title ?? readable.title).trim())
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><title>${escapeHtml(title)}</title></head><body><article>${safeArticle}</article></body></html>`
   const bytes = new TextEncoder().encode(html)
   const snapshotHash = `sha256:${hashBytes(bytes)}`

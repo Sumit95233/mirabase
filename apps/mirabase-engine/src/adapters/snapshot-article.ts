@@ -46,10 +46,18 @@ function sourceMarkup(html: string): string {
   return body ?? cleaned
 }
 
+export function clipTitle(value: string, max = 240): string {
+  if (value.length <= max) return value
+  const prev = value.charCodeAt(max - 1)
+  const next = value.charCodeAt(max)
+  const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? max - 1 : max
+  return value.slice(0, cut)
+}
+
 function titleFromHtml(html: string): string {
   const title = firstElementBody(html, "title")
   const heading = firstElementBody(html, "h1")
-  return textFromMarkup(title ?? heading ?? "").slice(0, 240)
+  return clipTitle(textFromMarkup(title ?? heading ?? ""))
 }
 
 /** Runs on the extraction worker. Markup still needs snapshot sanitization before display. */
