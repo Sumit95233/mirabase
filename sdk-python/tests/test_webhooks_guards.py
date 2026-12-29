@@ -317,5 +317,42 @@ class StandardWebhookGuards(unittest.TestCase):
         self.assertTrue(verify_standard_webhook(secret=secret, headers=rotated, body=body, now_seconds=TIMESTAMP))
 
 
+    def test_verify_standard_webhook_supports_get_only_mappings(self) -> None:
+        secret, headers, body, _ = _standard_fixture()
+
+        class GetOnlyHeaders:
+            def __init__(self, values: dict[str, str]) -> None:
+                self._values = values
+
+            def get(self, name: str) -> str | None:
+                return self._values.get(name)
+
+        self.assertTrue(
+            verify_standard_webhook(
+                secret=secret,
+                headers=GetOnlyHeaders(headers),
+                body=body,
+                now_seconds=TIMESTAMP,
+            )
+        )
+        title_headers = {key.title(): value for key, value in headers.items()}
+        self.assertTrue(
+            verify_standard_webhook(
+                secret=secret,
+                headers=GetOnlyHeaders(title_headers),
+                body=body,
+                now_seconds=TIMESTAMP,
+            )
+        )
+        self.assertFalse(
+            verify_standard_webhook(
+                secret=secret,
+                headers=object(),
+                body=body,
+                now_seconds=TIMESTAMP,
+            )
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

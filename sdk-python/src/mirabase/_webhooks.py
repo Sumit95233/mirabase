@@ -84,10 +84,17 @@ def verify_standard_webhook(
 
     def header(name: str) -> str | None:
         items = getattr(headers, "items", None)
-        if items is None:
+        if callable(items):
+            for key, value in items():
+                if isinstance(key, str) and key.lower() == name:
+                    return str(value)
             return None
-        for key, value in items():
-            if isinstance(key, str) and key.lower() == name:
+        get = getattr(headers, "get", None)
+        if not callable(get):
+            return None
+        for candidate in (name, name.title(), name.upper()):
+            value = get(candidate)
+            if value is not None:
                 return str(value)
         return None
 
