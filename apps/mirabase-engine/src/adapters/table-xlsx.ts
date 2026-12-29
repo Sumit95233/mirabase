@@ -1,6 +1,6 @@
 import { posix } from "node:path"
 import type { TableCell, TableGrid } from "@mirabase/document-parsing"
-import { MAX_TABLE_CELLS, MAX_TABLE_GRID_BYTES, tableCellStorageBytes, MAX_TABLE_CELL_CHARS, MAX_TABLE_SHEETS, cellAddress, describeSheet, type TableSheet } from "../contracts/table-model.js"
+import { clipTableCell, MAX_TABLE_CELLS, MAX_TABLE_GRID_BYTES, tableCellStorageBytes, MAX_TABLE_CELL_CHARS, MAX_TABLE_SHEETS, cellAddress, describeSheet, type TableSheet } from "../contracts/table-model.js"
 import { readArchiveParts } from "./office.js"
 import { childNamed, childrenNamed, elementsNamed, parseIntakeXml, type IntakeXmlDocument } from "./intake-xml.js"
 import { BUILTIN_NUMBER_FORMATS, formatTableNumber } from "./table-number-format.js"
@@ -76,10 +76,10 @@ export function xlsxTables(bytes: Uint8Array): { grids: TableGrid[]; sheets: Tab
         if (count >= MAX_TABLE_CELLS) { truncatedAt = { row: rowNumber, column, reason: "cells" }; break }
         if ((typeof raw === "string" && raw.length > MAX_TABLE_CELL_CHARS) || display.length > MAX_TABLE_CELL_CHARS || (formula?.length ?? 0) > MAX_TABLE_CELL_CHARS) {
           truncatedAt ??= { row: rowNumber, column, reason: "cell_chars" }
-          if (typeof raw === "string") raw = raw.slice(0, MAX_TABLE_CELL_CHARS)
-          display = display.slice(0, MAX_TABLE_CELL_CHARS)
+          if (typeof raw === "string") raw = clipTableCell(raw)
+          display = clipTableCell(display)
         }
-        const cell: TableCell = formula === undefined ? [column, raw, display, type] : [column, raw, display, type, formula.slice(0, MAX_TABLE_CELL_CHARS)]
+        const cell: TableCell = formula === undefined ? [column, raw, display, type] : [column, raw, display, type, clipTableCell(formula)]
         const cellBytes = tableCellStorageBytes(cell)
         if (gridBytes + cellBytes > MAX_TABLE_GRID_BYTES) { truncatedAt = { row: rowNumber, column, reason: "grid_bytes" }; break }
         gridBytes += cellBytes

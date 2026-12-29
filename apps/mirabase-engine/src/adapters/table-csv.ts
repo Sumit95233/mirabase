@@ -1,5 +1,5 @@
 import { decodeTextBytes, type FilePayload, type TableCell, type TableGrid, type TableRow } from "@mirabase/document-parsing"
-import { MAX_TABLE_CELL_CHARS, MAX_TABLE_CELLS, MAX_TABLE_GRID_BYTES, tableCellStorageBytes, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, describeSheet, type TableSheet } from "../contracts/table-model.js"
+import { clipTableCell, MAX_TABLE_CELL_CHARS, MAX_TABLE_CELLS, MAX_TABLE_GRID_BYTES, tableCellStorageBytes, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, describeSheet, type TableSheet } from "../contracts/table-model.js"
 
 export function delimitedFormat(file: Pick<FilePayload, "filename" | "mime">): "csv" | "tsv" | undefined {
   const mime = file.mime.split(";", 1)[0]?.trim().toLowerCase()
@@ -58,7 +58,7 @@ export function csvTable(file: FilePayload, format: "csv" | "tsv"): { grid: Tabl
       if (original === "") continue
       if (count >= MAX_TABLE_CELLS || offset >= MAX_TABLE_COLUMNS) { truncated = { row, column: offset + 1, reason: "cells" }; break }
       let value = original.replace(/\r\n?/gu, "\n")
-      if (value.length > MAX_TABLE_CELL_CHARS) { value = value.slice(0, MAX_TABLE_CELL_CHARS); truncated ??= { row, column: offset + 1, reason: "cell_chars" } }
+      if (value.length > MAX_TABLE_CELL_CHARS) { value = clipTableCell(value); truncated ??= { row, column: offset + 1, reason: "cell_chars" } }
       // Leading zeros carry meaning (identifiers); only unambiguous numeric literals become numbers.
       const numeric = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/u.test(value) && Number.isFinite(Number(value))
       const cell: TableCell = [offset + 1, numeric ? Number(value) : value, value, numeric ? "number" : "string"]

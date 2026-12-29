@@ -8,6 +8,15 @@ export const MAX_TABLE_CELLS = 1_000_000
 export const MAX_TABLE_GRID_BYTES = 64 * 1024 * 1024
 export const tableCellStorageBytes = (cell: TableCell): number => Buffer.byteLength(JSON.stringify(cell), "utf8") + 32
 export const MAX_TABLE_CELL_CHARS = 32_000
+
+/** Clips a cell string to at most `max` UTF-16 code units without splitting a surrogate pair. */
+export function clipTableCell(value: string, max = MAX_TABLE_CELL_CHARS): string {
+  if (value.length <= max) return value
+  const prev = value.charCodeAt(max - 1)
+  const next = value.charCodeAt(max)
+  const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? max - 1 : max
+  return value.slice(0, cut)
+}
 export const MAX_TABLE_READ_CELLS = 5_000
 export const MAX_TABLE_COLUMNS = 16_384
 export const MAX_TABLE_ROWS = 1_048_576

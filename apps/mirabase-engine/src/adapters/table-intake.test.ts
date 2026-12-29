@@ -122,3 +122,18 @@ test("XLSX shared strings cannot amplify a small upload into an unbounded grid o
   expect(Buffer.byteLength(JSON.stringify(parsed.tableGrids))).toBeLessThanOrEqual(64 * 1024 * 1024)
   expect(parsed.meta?.["table"]).toMatchObject({ truncated: true, sheets: [{ truncated_at: { reason: "grid_bytes" } }] })
 })
+
+test("CSV and XLSX cell truncation never splits a surrogate pair", async () => {
+  const value = `${"x".repeat(31999)}📆ok`
+  const csvParsed = csv(`h\n${value}`)
+  const csvCell = csvParsed.tableGrids?.[0]?.rows[1]?.[1][0]?.[2]
+  expect(csvCell).toBe("x".repeat(31999))
+  expect(csvCell?.isWellFormed()).toBe(true)
+
+  const xlsxParsed = await parseOfficeFile({ filename: "emoji.xlsx", mime: "application/octet-stream", bytes: zipSync({
+    "xl/worksheets/sheet1.xml": Buffer.from(`<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${value}</t></is></c></row></sheetData></worksheet>`),
+  }) })
+  const xlsxCell = xlsxParsed.tableGrids?.[0]?.rows[0]?.[1][0]?.[2]
+  expect(xlsxCell).toBe("x".repeat(31999))
+  expect(xlsxCell?.isWellFormed()).toBe(true)
+})
