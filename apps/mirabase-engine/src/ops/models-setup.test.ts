@@ -202,6 +202,10 @@ test("the context probe's reply: a count decides; an error about the context is 
   expect(ollamaContextVerdict(500, { error: memory })).toEqual({ kind: "refused", reason: memory })
   expect(ollamaContextVerdict(500, { error: "x".repeat(300) })).toEqual({ kind: "refused", reason: "x".repeat(200) })
   expect(ollamaContextVerdict(400, { error: "the input length exceeds the context length" })).toEqual({ kind: "too_small", counted: undefined })
+  expect(ollamaContextVerdict(400, { error: `${"x".repeat(210)} context length exceeded` })).toEqual({ kind: "too_small", counted: undefined })
+  const emojiRefusal = ollamaContextVerdict(500, { error: `${"x".repeat(199)}📆ok` })
+  expect(emojiRefusal).toEqual({ kind: "refused", reason: "x".repeat(199) })
+  expect(emojiRefusal.kind === "refused" && emojiRefusal.reason.isWellFormed()).toBe(true)
   // An error page that is not JSON names its status.
   expect(ollamaContextVerdict(502, undefined)).toEqual({ kind: "refused", reason: "HTTP 502" })
   expect(ollamaContextVerdict(500, { error: " " })).toEqual({ kind: "refused", reason: "HTTP 500" })

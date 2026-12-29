@@ -408,7 +408,7 @@ export type OllamaContextVerdict =
 export function ollamaContextVerdict(status: number, body: unknown): OllamaContextVerdict {
   const reply = isRecord(body) ? body : {}
   const counted = typeof reply["prompt_eval_count"] === "number" ? reply["prompt_eval_count"] : undefined
-  const error = typeof reply["error"] === "string" && reply["error"].trim() !== "" ? reply["error"].trim().slice(0, 200) : undefined
+  const error = typeof reply["error"] === "string" && reply["error"].trim() !== "" ? reply["error"].trim() : undefined
   return contextVerdict(status, counted, error)
 }
 
@@ -421,13 +421,21 @@ export function openAiContextVerdict(status: number, body: unknown): OllamaConte
   const usage = isRecord(reply["usage"]) ? reply["usage"] : {}
   const counted = typeof usage["prompt_tokens"] === "number" ? usage["prompt_tokens"] : undefined
   const raw = isRecord(reply["error"]) ? reply["error"]["message"] : reply["error"]
-  const error = typeof raw === "string" && raw.trim() !== "" ? raw.trim().slice(0, 200) : undefined
+  const error = typeof raw === "string" && raw.trim() !== "" ? raw.trim() : undefined
   return contextVerdict(status, counted, error)
+}
+
+function clipReason(error: string, max = 200): string {
+  if (error.length <= max) return error
+  const prev = error.charCodeAt(max - 1)
+  const next = error.charCodeAt(max)
+  const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? max - 1 : max
+  return error.slice(0, cut)
 }
 
 function contextVerdict(status: number, counted: number | undefined, error: string | undefined): OllamaContextVerdict {
   if (counted !== undefined) return counted >= CONTEXT_PROBE_MIN_TOKENS ? { kind: "kept", counted } : { kind: "too_small", counted }
-  if (error !== undefined) return /context|length/iu.test(error) ? { kind: "too_small", counted: undefined } : { kind: "refused", reason: error }
+  if (error !== undefined) return /context|length/iu.test(error) ? { kind: "too_small", counted: undefined } : { kind: "refused", reason: clipReason(error) }
   return status >= 200 && status < 300 ? { kind: "too_small", counted: 0 } : { kind: "refused", reason: `HTTP ${String(status)}` }
 }
 
