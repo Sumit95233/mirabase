@@ -25,3 +25,12 @@ test("fact projection keeps evidence in its original language, at most three pas
     sources: [{ quote: " 原文 " }, { quote: "原文" }, { quote: "二" }, { quote: "三" }, { quote: "四" }],
   })).toBe("Normalized statement\nlifecycle: active\nsource: 原文\nsource: 二\nsource: 三")
 })
+
+test("fact projection never splits a surrogate pair when truncating a long quote", () => {
+  const projected = factProjectionText({
+    id: "fact", kind: "memory", statement: "Normalized statement",
+    sources: [{ quote: `${"x".repeat(999)}📆ok` }],
+  })
+  expect(projected.isWellFormed()).toBe(true)
+  expect(projected).toBe(`Normalized statement\nlifecycle: active\nsource: ${"x".repeat(999)}`)
+})

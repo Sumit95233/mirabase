@@ -100,7 +100,15 @@ export function factProjectionText(fact: MemoryFactInput): string {
       .filter((quote): quote is string => quote !== undefined && quote !== ""),
   )]
     .slice(0, MAX_PROJECTION_QUOTES)
-    .map((quote) => quote.slice(0, MAX_PROJECTION_QUOTE_CHARS))
+    .map((quote) => {
+      if (quote.length <= MAX_PROJECTION_QUOTE_CHARS) return quote
+      const prev = quote.charCodeAt(MAX_PROJECTION_QUOTE_CHARS - 1)
+      const next = quote.charCodeAt(MAX_PROJECTION_QUOTE_CHARS)
+      const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
+        ? MAX_PROJECTION_QUOTE_CHARS - 1
+        : MAX_PROJECTION_QUOTE_CHARS
+      return quote.slice(0, cut)
+    })
   return [
     fact.statement,
     `lifecycle: ${fact.status ?? "active"}`,
