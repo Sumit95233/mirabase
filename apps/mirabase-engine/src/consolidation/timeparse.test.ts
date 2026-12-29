@@ -42,6 +42,8 @@ describe("parseTimeHint", () => {
     expect(parseTimeHint("最近7天的笔记", NOW)).toMatchObject({ from: day(2026, 7, 7) })
     expect(parseTimeHint("最近三天想到的", NOW)).toMatchObject({ from: day(2026, 7, 11) })
     expect(parseTimeHint("最近两周的进展", NOW)).toMatchObject({ from: day(2026, 6, 30) })
+    expect(parseTimeHint("最近７天的笔记", NOW)).toMatchObject({ from: day(2026, 7, 7) })
+    expect(parseTimeHint("最近１０天的记录", NOW)).toMatchObject({ from: day(2026, 7, 4) })
   })
 
   test("english variants", () => {

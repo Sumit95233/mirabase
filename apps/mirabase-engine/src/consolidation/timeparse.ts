@@ -37,7 +37,8 @@ function span(matched: string, from: Date, to?: Date): TimeHint {
 const CJK_DIGITS: Record<string, number> = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }
 
 function parseCount(raw: string): number | undefined {
-  const numeric = Number.parseInt(raw, 10)
+  const ascii = raw.replace(/[０-９]/gu, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0))
+  const numeric = Number.parseInt(ascii, 10)
   if (Number.isFinite(numeric) && numeric > 0) return numeric
   if (raw === "半") return undefined // handled by callers that support halves
   let total = 0
