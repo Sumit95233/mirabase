@@ -88,14 +88,62 @@ export function keyProblem(auth: AuthContext, repo: KnowledgeRepo): string | und
   return undefined
 }
 
+function expandIpv6(ip: string): readonly number[] | undefined {
+  const withoutZone = ip.toLowerCase().split("%", 1)[0] ?? ""
+  const halves = withoutZone.split("::")
+  if (halves.length > 2) return undefined
+  const parsePart = (part: string): number[] | undefined => {
+    if (part === "") return []
+    const tokens = part.split(":")
+    const groups: number[] = []
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index] ?? ""
+      if (token.includes(".")) {
+        if (index !== tokens.length - 1) return undefined
+        const octets = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(token)
+        if (octets === null) return undefined
+        const nums = octets.slice(1).map((value) => Number(value))
+        if (nums.some((value) => value > 255)) return undefined
+        const [a, b, c, d] = nums as [number, number, number, number]
+        groups.push((a << 8) | b, (c << 8) | d)
+        continue
+      }
+      if (!/^[0-9a-f]{1,4}$/u.test(token)) return undefined
+      groups.push(Number.parseInt(token, 16))
+    }
+    return groups
+  }
+  const head = parsePart(halves[0] ?? "")
+  const tail = halves.length === 2 ? parsePart(halves[1] ?? "") : []
+  if (head === undefined || tail === undefined) return undefined
+  if (halves.length === 1) return head.length === 8 ? head : undefined
+  const missing = 8 - head.length - tail.length
+  if (missing < 1) return undefined
+  return [...head, ...Array<number>(missing).fill(0), ...tail]
+}
+
 /**
- * Returns the first three octets of an IPv4 address (/24) or the first three groups of an IPv6 address (/48). Counting
- * keys are per network prefix, not per address.
+ * Returns the first three octets of an IPv4 address (/24) or the canonical first three groups of an IPv6 address (/48).
+ * Counting keys are per network prefix, not per address spelling.
  */
 export function ipPrefixOf(ip: string): string {
-  const v4 = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/iu.exec(ip)
-  if (v4 !== null) return `${v4[1]}.${v4[2]}.${v4[3]}`
-  if (ip.includes(":")) return ip.toLowerCase().split(":").slice(0, 3).join(":")
+  const v4 = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/iu.exec(ip)
+  if (v4 !== null) {
+    const octets = v4.slice(1).map((value) => Number(value))
+    if (octets.every((value) => value <= 255)) return `${octets[0]}.${octets[1]}.${octets[2]}`
+  }
+  if (ip.includes(":")) {
+    const groups = expandIpv6(ip)
+    if (groups !== undefined) {
+      if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+        const hi = groups[6] ?? 0
+        const lo = groups[7] ?? 0
+        return `${hi >> 8}.${hi & 0xff}.${lo >> 8}`
+      }
+      return groups.slice(0, 3).map((group) => group.toString(16).padStart(4, "0")).join(":")
+    }
+    return ip.toLowerCase().split(":").slice(0, 3).join(":")
+  }
   return ip
 }
 

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
+import { ipPrefixOf } from "../cloud-api/mcp/knowledge-repo-routes.js"
 
 import type { AnswerProvider, ExtractionResult, FactExtractor } from "../adapters/llm.js"
 import { changeCursor } from "../change-feed/read.js"
@@ -573,4 +574,17 @@ test("a symlink into the reserved folder does not reach a repository", async () 
   }
   const listed = (await pages({ recursive: true })).flatMap((page) => page.data.map((row) => row.path))
   expect(listed.filter((path) => path.includes("shortcut"))).toEqual([])
+})
+
+test("ipPrefixOf normalizes compressed, expanded, and IPv4-mapped IPv6 addresses", () => {
+  expect(ipPrefixOf("2001:db8::1")).toBe("2001:0db8:0000")
+  expect(ipPrefixOf("2001:0db8:0000:0000:0000:0000:0000:0001")).toBe("2001:0db8:0000")
+  expect(ipPrefixOf("2001:db8:0::1")).toBe("2001:0db8:0000")
+  expect(ipPrefixOf("2001:db8:1::1")).toBe("2001:0db8:0001")
+  expect(ipPrefixOf("::1")).toBe("0000:0000:0000")
+  expect(ipPrefixOf("0:0:0:0:0:0:0:1")).toBe("0000:0000:0000")
+  expect(ipPrefixOf("::ffff:192.0.2.1")).toBe("192.0.2")
+  expect(ipPrefixOf("0:0:0:0:0:ffff:192.0.2.1")).toBe("192.0.2")
+  expect(ipPrefixOf("2001:db8::1%eth0")).toBe("2001:0db8:0000")
+  expect(ipPrefixOf("192.0.2.42")).toBe("192.0.2")
 })
