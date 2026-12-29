@@ -33,13 +33,13 @@ const SPEND_CAP_OF_CODE: Readonly<Record<string, SpendCap>> = {
 const MAX_RETRY_SECONDS = 3600
 
 function spendCapOf(error: HintedError): SpendCap | undefined {
-  const named = typeof error.cap === "string" && error.cap in SPEND_CAP_SAY_ZH ? error.cap as SpendCap : undefined
+  const named = typeof error.cap === "string" && Object.hasOwn(SPEND_CAP_SAY_ZH, error.cap) ? error.cap as SpendCap : undefined
   return named ?? SPEND_CAP_OF_CODE[error.code]
 }
 
 export function errorHint(error: HintedError, env: HintEnv): Hint | undefined {
   const cap = spendCapOf(error)
-  if (cap !== undefined && error.code in SPEND_CAP_OF_CODE) {
+  if (cap !== undefined && Object.hasOwn(SPEND_CAP_OF_CODE, error.code)) {
     // The English sentence is the server's own message, which names the cap that applies. The link is the page that
     // fixes it, in an edition that has one; there is no retry, because waiting does not lift a cap on its own.
     const link = guideLink(env.guide, cap === "key_limit" ? "keys" : "billing")

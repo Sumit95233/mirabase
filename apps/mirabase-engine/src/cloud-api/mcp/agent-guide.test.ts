@@ -244,3 +244,12 @@ describe("agent guide", () => {
     expect(readFileSync(JSON_PATH, "utf8")).toBe(fresh)
   })
 })
+
+test("errorHint ignores inherited Object.prototype property names", () => {
+  expect(errorHint({ code: "toString", message: "boom", cap: "constructor" }, {})).toBeUndefined()
+  expect(errorHint({ code: "constructor", message: "boom" }, {})).toBeUndefined()
+  const fallback = errorHint({ code: "balance_insufficient", message: "Out of balance.", cap: "toString" }, {})
+  expect(fallback?.code).toBe("spend_cap")
+  expect(fallback?.data?.["cap"]).toBe("balance")
+  expect(typeof fallback?.say.zh).toBe("string")
+})
