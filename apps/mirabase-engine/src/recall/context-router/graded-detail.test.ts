@@ -142,6 +142,23 @@ test("pointer sentence: the sentence matching the task, without heading marks, a
   expect(pointerSentence(`${"word ".repeat(60)}`, "x").length).toBeLessThanOrEqual(161)
 })
 
+test("pointer sentence: prefers a rare matching term over a repeated one and skips headings", () => {
+  const doc = [
+    "# Progress",
+    "",
+    "- Waiting list offers go out when a booking is cancelled.",
+    "",
+    "## Blocked",
+    "",
+    "- Cone 10 firings: blocked until Old Dairy sends the price.",
+    "",
+    "- Finish the waiting list next week.",
+    "- Show the waiting list to studios.",
+  ].join("\n")
+  expect(pointerSentence(doc, "blocked waiting")).toBe("Cone 10 firings: blocked until Old Dairy sends the price.")
+  expect(pointerSentence("## Clock skew\n\nSee the runbook for details.", "clock skew")).toBe("Clock skew")
+})
+
 test("pointer sentence: touching Chinese sentences", () => {
   const task = "当前缓存过期时间是多少？"
   // The value may come one or more sentences after the topic; without one the sentence stays alone.

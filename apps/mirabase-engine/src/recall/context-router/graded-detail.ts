@@ -1,7 +1,7 @@
 import { MAX_DUPLICATE_OF } from "../../contracts/context-contract.js"
 import { fenceLines, fenceMarker, TURN_STAMP } from "../../conversations/turn-stamps.js"
 import { COMPUTED_TABLE_MARKER } from "../../tables/aggregate.js"
-import { focusScores, focusTerms } from "../passage-focus.js"
+import { focusTerms } from "../passage-focus.js"
 import type { RoutedItem } from "./assemble.js"
 import type { ContextPlan } from "./plan.js"
 import { ITEM_ORIGIN, type ItemOrigin } from "./item-origin.js"
@@ -164,10 +164,21 @@ export function pointerSentence(text: string, task: string): string {
   const parts = sentencesOf(text).flatMap((run, runIndex) => run.split(TOUCHING_SENTENCE).map((sentence) => ({ sentence, runIndex })))
   if (parts.length === 0) return text.trim().slice(0, POINTER_CHARS)
   const sentences = parts.map((part) => part.sentence)
-  const scores = focusScores(focusTerms(task), sentences)
-  let best = sentences.findIndex((sentence) => !sentence.startsWith("#"))
+  // Weight each term by 1 / (matching non-heading sentences), matching fresh-passage.ts and focusedExcerpt, so a
+  // rare task term beats a common one on a 1-to-1 match and headings do not outrank body sentences.
+  const terms = focusTerms(task)
+  const lowered = sentences.map((sentence) => sentence.normalize("NFKC").toLowerCase())
+  const eligible = sentences.map((sentence) => !sentence.startsWith("#"))
+  const nonHeadingMatches = lowered.some((sentence, index) => eligible[index] && terms.some((term) => sentence.includes(term)))
+  const pool = nonHeadingMatches ? eligible : sentences.map(() => true)
+  const scores = sentences.map(() => 0)
+  for (const term of terms) {
+    const holders = lowered.flatMap((sentence, index) => pool[index] && sentence.includes(term) ? [index] : [])
+    for (const index of holders) scores[index] = (scores[index] ?? 0) + 1 / holders.length
+  }
+  let best = pool.indexOf(true)
   if (best < 0) best = 0
-  scores.forEach((score, index) => { if (score > (scores[best] ?? 0)) best = index })
+  scores.forEach((score, index) => { if (pool[index] && score > (scores[best] ?? 0)) best = index })
   const plain = (value: string) => value.replace(/^#+\s*/u, "").replace(/^[-*]\s+/u, "")
   const sentence = plain(sentences[best] ?? "")
   if (statedValues(sentence).size === 0) {
