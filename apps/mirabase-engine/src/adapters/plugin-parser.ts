@@ -30,7 +30,7 @@ export async function runPluginParser(file: FilePayload, call: PluginParserCall)
   } catch (error) {
     // Deterministic for the same bytes, so permanent. The plugin's message may quote the file: only its first line
     // and a bounded length are kept.
-    const detail = (error instanceof Error ? error.message : String(error)).split("\n")[0]?.slice(0, 300) ?? ""
+    const detail = clipUnits((error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "", 300)
     throw new PermanentProcessingError(`parser_plugin_failed: parser "${call.parser}" threw${detail === "" ? "" : `: ${detail}`}`)
   }
   return pluginDocument(call.parser, file, output)
@@ -38,6 +38,14 @@ export async function runPluginParser(file: FilePayload, call: PluginParserCall)
 
 export const META_MAX_BYTES = 64 * 1024
 const TITLE_MAX_CHARS = 512
+
+function clipUnits(value: string, max: number): string {
+  if (value.length <= max) return value
+  const prev = value.charCodeAt(max - 1)
+  const next = value.charCodeAt(max)
+  const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? max - 1 : max
+  return value.slice(0, cut)
+}
 
 function invalid(id: string, what: string): PermanentProcessingError {
   return new PermanentProcessingError(`parser_plugin_failed: parser "${id}" ${what}`)
@@ -71,12 +79,12 @@ export function pluginDocument(id: string, file: FilePayload, output: unknown): 
   const provenance = { parser: `plugin:${id}`, ...(parserMeta === undefined ? {} : { parser_meta: parserMeta }) }
   if (text === "") {
     const reason = typeof noRecallableContent === "string" && noRecallableContent.trim() !== ""
-      ? noRecallableContent.trim().slice(0, 300)
+      ? clipUnits(noRecallableContent.trim(), 300)
       : `parser "${id}" found no text in the file`
     const empty = noRecallableDocument(file, "text", [reason])
     return { ...empty, meta: { ...empty.meta, ...provenance } }
   }
-  const cleanTitle = typeof title === "string" ? title.replace(/\s+/gu, " ").trim().slice(0, TITLE_MAX_CHARS) : ""
+  const cleanTitle = typeof title === "string" ? clipUnits(title.replace(/\s+/gu, " ").trim(), TITLE_MAX_CHARS) : ""
   return {
     content: text,
     format: format ?? "text",
