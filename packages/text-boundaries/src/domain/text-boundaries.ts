@@ -42,6 +42,13 @@ function boundariesBetween(
 
 // Looks forward in [index, index+slack] for the nearest sentence start, then a word start; with neither, returns index
 // unchanged (a hard cut that never goes past slack and never drops content).
+function splitsSurrogatePair(text: string, index: number): boolean {
+  if (index <= 0 || index >= text.length) return false
+  const prev = text.charCodeAt(index - 1)
+  const next = text.charCodeAt(index)
+  return prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff
+}
+
 export function snapStart(text: string, index: number, slack: number): number {
   if (index <= 0) return 0
   if (index >= text.length) return text.length
@@ -50,7 +57,7 @@ export function snapStart(text: string, index: number, slack: number): number {
     const first = boundariesBetween(text, granularity, index, to)[0]
     if (first !== undefined) return first
   }
-  return index
+  return splitsSurrogatePair(text, index) ? index + 1 : index
 }
 
 // Looks back in [index-slack, index] for the nearest sentence start (cutting just after a complete sentence), then a
@@ -64,7 +71,7 @@ export function snapEnd(text: string, index: number, slack: number): number {
     const last = boundariesBetween(text, granularity, from, index).at(-1)
     if (last !== undefined) return last
   }
-  return index
+  return splitsSurrogatePair(text, index) ? index - 1 : index
 }
 
 // The excerpt shared by retrieval and surfacing: flattens line breaks, then cuts at a boundary and never splits a word

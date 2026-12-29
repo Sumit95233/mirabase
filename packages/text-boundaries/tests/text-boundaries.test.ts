@@ -100,4 +100,14 @@ describe("snapStart / snapEnd", () => {
     expect(snapStart(solid, 50, 10)).toBe(50)
     expect(snapEnd(solid, 50, 10)).toBe(50)
   })
+
+  test("never splits a surrogate pair on hard fallback", () => {
+    const flags = "🇮🇳".repeat(100)
+    const start = snapStart(flags, 3, 1)
+    const end = snapEnd(flags, 3, 1)
+    expect(start).toBe(4)
+    expect(end).toBe(2)
+    expect(flags.slice(start).isWellFormed()).toBe(true)
+    expect(flags.slice(0, end).isWellFormed()).toBe(true)
+  })
 })
