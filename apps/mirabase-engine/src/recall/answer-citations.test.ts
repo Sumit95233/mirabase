@@ -161,4 +161,10 @@ describe("clampAnswerHistory", () => {
     expect(clampAnswerHistory(history)).toEqual(history)
     expect(clampAnswerHistory(undefined)).toBeUndefined()
   })
+
+  test("never splits a surrogate pair when truncating a long turn", () => {
+    const clamped = clampAnswerHistory([{ role: "user" as const, content: `${"x".repeat(3999)}📆ok` }]) ?? []
+    expect(clamped[0]?.content).toBe("x".repeat(3999))
+    expect(clamped[0]?.content.isWellFormed()).toBe(true)
+  })
 })

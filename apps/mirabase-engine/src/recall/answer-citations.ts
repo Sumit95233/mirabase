@@ -287,7 +287,13 @@ export function clampAnswerHistory(
   for (let index = history.length - 1; index >= 0 && kept.length < MAX_HISTORY_TURNS; index -= 1) {
     const turn = history[index]
     if (turn === undefined) continue
-    const content = turn.content.length > MAX_TURN_CHARS ? turn.content.slice(0, MAX_TURN_CHARS) : turn.content
+    let content = turn.content
+    if (content.length > MAX_TURN_CHARS) {
+      const prev = content.charCodeAt(MAX_TURN_CHARS - 1)
+      const next = content.charCodeAt(MAX_TURN_CHARS)
+      const cut = prev >= 0xd800 && prev <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? MAX_TURN_CHARS - 1 : MAX_TURN_CHARS
+      content = content.slice(0, cut)
+    }
     if (chars + content.length > MAX_HISTORY_CHARS) break
     chars += content.length
     kept.unshift(content === turn.content ? turn : { ...turn, content })
