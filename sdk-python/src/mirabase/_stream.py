@@ -289,7 +289,7 @@ class AnswerStream:
                 status = envelope.get("status") if isinstance(envelope, dict) else None
                 headers = self._response.headers if self._response is not None else None
                 # An error event without a status counts as a server fault.
-                raise error_from_body(status if isinstance(status, int) else 500, data, self._operation, headers)
+                raise error_from_body(status if isinstance(status, int) and not isinstance(status, bool) else 500, data, self._operation, headers)
             # An event over the size limit came after the events just delivered.
             self._parser.raise_failure()
             chunk = self._read()

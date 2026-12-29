@@ -580,5 +580,19 @@ class AsyncStreaming(Base):
         self.assertEqual(len(self.server.to("POST", ANSWER)), 1)
 
 
+    def test_boolean_error_status_defaults_to_500(self) -> None:
+        for bad_status in (True, False):
+            with self.subTest(status=bad_status):
+                self.server.route(
+                    "POST",
+                    ANSWER,
+                    {"chunks": [event(1, "error", {"error": {"status": bad_status, "code": "bad"}})]},
+                )
+                with self.assertRaises(MirabaseServerError) as caught:
+                    with self.client().answer.stream("q") as stream:
+                        list(stream)
+                self.assertEqual((caught.exception.status, caught.exception.code), (500, "bad"))
+
+
 if __name__ == "__main__":
     unittest.main()
